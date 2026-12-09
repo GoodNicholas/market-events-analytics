@@ -1,0 +1,37 @@
+# данные никогда не коммитим — они живут в S3 / на диске
+data/
+*.parquet
+*.csv.gz
+
+# секреты
+.env
+
+# python
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+.venv/
+
+# ноутбуки: чекпоинты jupyter
+.ipynb_checkpoints/
+
+# локальные файлы и окружения
+.DS_Store
+.venv*/
+*.log
+
+# модели экспериментов: выбранные артефакты включаются точечно
+*.joblib
+*.pkl
+*.pt
+*.pth
+*.safetensors
+*.onnx
+*.cbm
+
+# архивы для отдельной публикации и неудачные технические прогоны
+artifacts/
+results_classification_failed_roundtrip/

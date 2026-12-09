@@ -1,0 +1,7 @@
+*.parquet
+results/*.joblib
+run.log
+.ipynb_checkpoints/
+
+# выбранная модель третьего чекпойнта входит в репозиторий
+!results/selected_model.joblib
