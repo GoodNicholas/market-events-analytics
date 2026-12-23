@@ -1,0 +1,10 @@
+{
+  "status": "passed",
+  "model_sha256": "74b937169fcb7b2863f8893a0cc7ca7a86edb4e61ef3e5215e26ca768aba28df",
+  "rows_verified": 9464,
+  "max_absolute_probability_difference": 5.551115123125783e-17,
+  "atol": 1e-12,
+  "rtol": 1e-12,
+  "reference_column": "lightgbm_combined",
+  "method": "Loaded saved pipeline, predicted every diagnostic row, joined by instrument_id/trade_date; no fitting."
+}
