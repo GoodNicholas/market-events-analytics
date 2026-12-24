@@ -1,0 +1,116 @@
+from datetime import date as Date
+from typing import Literal
+from pydantic import BaseModel, Field, field_validator, ConfigDict
+
+
+class PortfolioRequest(BaseModel):
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            'examples': [{
+                'tickers': ['SBER', 'GAZP', 'LKOH', 'ROSN'],
+                'capital': 1000000,
+                'model': 'ridge',
+                'strategy': 'min_variance',
+                'date': '2026-10-01',
+                'risk_free_rate': 0.14
+            }]
+        }
+    )
+
+    tickers: list[str] = Field(min_length=2, description='Список тикеров акций Московской биржи')
+
+    capital: float = Field(gt=0, description='Размер капитала в рублях')
+
+    model: Literal['classic', 'ridge', 'knn'] = Field(default='ridge', description='Метод оценки портфельного риска')
+
+    strategy: Literal[
+        'min_variance',
+        'max_sharpe',
+        'target_return'
+    ] = Field(default='min_variance', description='Критерий оптимизации портфеля')
+
+    date: Date | None = Field(default=None, description='Дата оценки. По умолчанию последняя общая доступная дата')
+
+    risk_free_rate: float = Field(default=0.14, description='Годовая безрисковая ставка в долях единицы')
+
+    target_return: float | None = Field(default=None, description='Целевая годовая доходность в долях единицы')
+
+    @field_validator('tickers')
+    @classmethod
+    def validate_tickers(cls, tickers):
+
+        tickers = [ticker.strip().upper() for ticker in tickers]
+
+        if not all(tickers):
+            raise ValueError('Тикеры не должны быть пустыми')
+
+        if len(tickers) != len(set(tickers)):
+            raise ValueError('Тикеры не должны повторяться')
+
+        return tickers
+
+
+class AllocationItem(BaseModel):
+
+    ticker: str
+    weight: float
+    amount: float
+
+
+class FrontierPoint(BaseModel):
+
+    expected_return: float
+    volatility: float
+
+
+class CorrelationMatrix(BaseModel):
+
+    tickers: list[str]
+    values: list[list[float]]
+
+
+class PortfolioResponse(BaseModel):
+
+    date: Date
+    capital: float
+    model: str
+    strategy: str
+    risk_free_rate: float
+
+    expected_return: float
+    volatility: float
+    sharpe: float
+
+    var: float
+    cvar: float
+
+    allocation: list[AllocationItem]
+
+    correlation: CorrelationMatrix
+
+    frontier: list[FrontierPoint]
+
+
+class RiskInfoResponse(BaseModel):
+
+    name: str
+    description: str
+    models: list[str]
+    strategies: list[str]
+    forecast_horizon: int
+    risk_metrics: list[str]
+
+class RiskInfoResponse(BaseModel):
+
+    name: str = Field(description='Название сервиса')
+
+    description: str = Field(description='Назначение сервиса')
+
+    models: list[str] = Field(description='Доступные методы оценки риска')
+
+    strategies: list[str] = Field(description='Критерии оптимизации портфеля')
+
+    forecast_horizon: int = Field(description='Горизонт прогнозирования в торговых наблюдениях')
+
+    risk_metrics: list[str] = Field(description='Рассчитываемые портфельные метрики')
