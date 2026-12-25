@@ -1,11 +1,13 @@
-from datetime import date as Date
+from datetime import date as Date, datetime
 from typing import Literal
 from pydantic import BaseModel, Field, field_validator, ConfigDict
 
 
-class PortfolioRequest(BaseModel):
 
+class PortfolioRequest(BaseModel):
+    
     model_config = ConfigDict(
+        allow_inf_nan=False,
         json_schema_extra={
             'examples': [{
                 'tickers': ['SBER', 'GAZP', 'LKOH', 'ROSN'],
@@ -94,15 +96,6 @@ class PortfolioResponse(BaseModel):
 
 class RiskInfoResponse(BaseModel):
 
-    name: str
-    description: str
-    models: list[str]
-    strategies: list[str]
-    forecast_horizon: int
-    risk_metrics: list[str]
-
-class RiskInfoResponse(BaseModel):
-
     name: str = Field(description='Название сервиса')
 
     description: str = Field(description='Назначение сервиса')
@@ -114,3 +107,38 @@ class RiskInfoResponse(BaseModel):
     forecast_horizon: int = Field(description='Горизонт прогнозирования в торговых наблюдениях')
 
     risk_metrics: list[str] = Field(description='Рассчитываемые портфельные метрики')
+
+
+class PortfolioHistoryItem(BaseModel):
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    created_at: datetime
+    date: Date
+
+    tickers: list[str]
+    capital: float
+
+    model: str
+    strategy: str
+    risk_free_rate: float
+    target_return: float | None
+
+    expected_return: float
+    volatility: float
+    sharpe: float
+
+    var: float
+    cvar: float
+
+    allocation: list[AllocationItem]
+
+
+class PortfolioHistoryResponse(BaseModel):
+
+    total: int
+    limit: int
+    offset: int
+
+    items: list[PortfolioHistoryItem]
