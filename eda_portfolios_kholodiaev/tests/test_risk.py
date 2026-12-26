@@ -1,10 +1,8 @@
 import pytest
 from fastapi.testclient import TestClient
-from main import app
 
-client = TestClient(app)
 
-def test_optimize_portfolio():
+def test_optimize_portfolio(client: TestClient) -> None:
 
     response = client.post(
         '/risk/optimize',
@@ -29,7 +27,7 @@ def test_optimize_portfolio():
     assert data['cvar'] >= data['var']
 
 
-def test_invalid_capital():
+def test_invalid_capital(client: TestClient) -> None:
 
     response = client.post(
         '/risk/optimize',
@@ -42,7 +40,7 @@ def test_invalid_capital():
     assert response.status_code == 422
 
 
-def test_invalid_model():
+def test_invalid_model(client: TestClient) -> None:
 
     response = client.post(
         '/risk/optimize',
@@ -56,7 +54,7 @@ def test_invalid_model():
     assert response.status_code == 422
 
 
-def test_duplicate_tickers():
+def test_duplicate_tickers(client: TestClient) -> None:
 
     response = client.post(
         '/risk/optimize',

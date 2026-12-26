@@ -1,11 +1,11 @@
-from datetime import date as Date, datetime
+from datetime import date as Date
+from datetime import datetime
 from typing import Literal
-from pydantic import BaseModel, Field, field_validator, ConfigDict
 
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class PortfolioRequest(BaseModel):
-    
     model_config = ConfigDict(
         allow_inf_nan=False,
         json_schema_extra={
@@ -40,7 +40,7 @@ class PortfolioRequest(BaseModel):
 
     @field_validator('tickers')
     @classmethod
-    def validate_tickers(cls, tickers):
+    def validate_tickers(cls, tickers: list[str]) -> list[str]:
 
         tickers = [ticker.strip().upper() for ticker in tickers]
 
@@ -53,11 +53,24 @@ class PortfolioRequest(BaseModel):
         return tickers
 
 
+class ForwardRequest(PortfolioRequest):
+    """Только обученные модели. Исторический метод доступен в /risk/optimize."""
+
+    model_config = ConfigDict(extra="forbid")
+    model: Literal["ridge", "knn"] = Field(
+        default="ridge", description="Ridge на четырёх или KNN на восьми признаках"
+    )
+
+
 class AllocationItem(BaseModel):
 
     ticker: str
     weight: float
     amount: float
+    predicted_volatility: float | None = Field(
+        default=None,
+        description="Прогноз годовой волатильности акции в долях единицы. В старых записях и у classic отсутствует.",
+    )
 
 
 class FrontierPoint(BaseModel):
@@ -73,6 +86,7 @@ class CorrelationMatrix(BaseModel):
 
 
 class PortfolioResponse(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
 
     date: Date
     capital: float
@@ -92,6 +106,12 @@ class PortfolioResponse(BaseModel):
     correlation: CorrelationMatrix
 
     frontier: list[FrontierPoint]
+
+
+class ForwardResponse(PortfolioResponse):
+    history_id: int = Field(description="Идентификатор сохранённого расчёта")
+    forecast_horizon: Literal[20] = Field(default=20, description="Горизонт в торговых наблюдениях")
+    volatility: float = Field(description="Годовая волатильность портфеля в долях единицы")
 
 
 class RiskInfoResponse(BaseModel):

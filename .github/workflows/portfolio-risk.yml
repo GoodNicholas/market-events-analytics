@@ -1,0 +1,41 @@
+name: Portfolio risk
+on:
+  pull_request:
+    paths:
+      - "eda_portfolios_kholodiaev/**"
+      - ".github/workflows/portfolio-risk.yml"
+  push:
+    paths:
+      - "eda_portfolios_kholodiaev/**"
+      - ".github/workflows/portfolio-risk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: portfolio-risk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build, migrate and test against PostgreSQL
+        working-directory: eda_portfolios_kholodiaev
+        env:
+          PORTFOLIO_EXPORT_DIR: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && format('{0}/release', runner.temp) || '' }}
+        run: sh scripts/check.sh
+      - name: Keep the verified image from main
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: portfolio-risk-linux-amd64-${{ github.sha }}
+          path: ${{ runner.temp }}/release/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 1

@@ -1,15 +1,17 @@
-from sqlalchemy import select, func
+from collections.abc import Sequence
+
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .models import PortfolioHistory
 from ..schemas import PortfolioRequest, PortfolioResponse
+from .models import PortfolioHistory
 
 
 async def save_portfolio(
     session: AsyncSession,
     request: PortfolioRequest,
     response: PortfolioResponse
-):
+) -> int:
 
     record = PortfolioHistory(
         date=response.date,
@@ -27,12 +29,13 @@ async def save_portfolio(
         var=response.var,
         cvar=response.cvar,
 
-        allocation=[item.model_dump(mode='json') for item in response.allocation]
+        allocation=[item.model_dump(mode='json', exclude_none=True) for item in response.allocation]
     )
 
     session.add(record)
 
     await session.commit()
+    return record.id
 
 
 async def get_portfolio_history(
@@ -41,7 +44,7 @@ async def get_portfolio_history(
     strategy: str | None,
     limit: int,
     offset: int
-):
+) -> tuple[Sequence[PortfolioHistory], int]:
 
     query = select(PortfolioHistory)
 

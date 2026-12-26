@@ -1,0 +1,6 @@
+-r requirements.txt
+httpx2==2.18.1
+mypy==1.20.2
+pandas-stubs==3.1.2.261202
+pytest==9.2.0
+ruff==0.17.8
