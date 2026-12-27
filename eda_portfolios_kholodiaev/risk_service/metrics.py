@@ -1,19 +1,21 @@
 import numpy as np
 import pandas as pd
+from numpy.typing import NDArray
 from scipy.stats import norm
 
-def portfolio_return(weights: np.ndarray | pd.Series, expected_returns: pd.Series) -> float:
+
+def portfolio_return(weights: NDArray[np.float64] | pd.Series, expected_returns: pd.Series) -> float:
 
     return float(weights @ expected_returns)
 
 
-def portfolio_volatility(weights: np.ndarray | pd.Series,cov: pd.DataFrame) -> float:
+def portfolio_volatility(weights: NDArray[np.float64] | pd.Series, cov: pd.DataFrame) -> float:
 
     return float(np.sqrt(weights @ cov @ weights))
 
 
 def sharpe_ratio(
-    weights: np.ndarray | pd.Series,
+    weights: NDArray[np.float64] | pd.Series,
     expected_returns: pd.Series,
     cov: pd.DataFrame,
     risk_free_rate: float
@@ -26,7 +28,7 @@ def sharpe_ratio(
 
 
 def calculate_var(
-    weights: np.ndarray | pd.Series,
+    weights: NDArray[np.float64] | pd.Series,
     expected_returns: pd.Series,
     cov: pd.DataFrame,
     capital: float,
@@ -48,7 +50,7 @@ def calculate_var(
 
 
 def calculate_cvar(
-    weights: np.ndarray | pd.Series,
+    weights: NDArray[np.float64] | pd.Series,
     expected_returns: pd.Series,
     cov: pd.DataFrame,
     capital: float,

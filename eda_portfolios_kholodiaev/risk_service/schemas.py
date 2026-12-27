@@ -1,11 +1,14 @@
 from datetime import date as Date
+from datetime import datetime
 from typing import Literal
-from pydantic import BaseModel, Field, field_validator, ConfigDict
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class PortfolioRequest(BaseModel):
-
     model_config = ConfigDict(
+        allow_inf_nan=False,
+        extra='forbid',
         json_schema_extra={
             'examples': [{
                 'tickers': ['SBER', 'GAZP', 'LKOH', 'ROSN'],
@@ -32,13 +35,13 @@ class PortfolioRequest(BaseModel):
 
     date: Date | None = Field(default=None, description='Дата оценки. По умолчанию последняя общая доступная дата')
 
-    risk_free_rate: float = Field(default=0.14, description='Годовая безрисковая ставка в долях единицы')
+    risk_free_rate: float = Field(default=0.14, ge = 0,le=1, description='Годовая безрисковая ставка в долях единицы')
 
     target_return: float | None = Field(default=None, description='Целевая годовая доходность в долях единицы')
 
     @field_validator('tickers')
     @classmethod
-    def validate_tickers(cls, tickers):
+    def validate_tickers(cls, tickers: list[str]) -> list[str]:
 
         tickers = [ticker.strip().upper() for ticker in tickers]
 
@@ -50,12 +53,34 @@ class PortfolioRequest(BaseModel):
 
         return tickers
 
+    @field_validator("date")
+    @classmethod
+    def proverka_chto_data_ne_iz_budushchego(cls, data_ocenki: Date | None) -> Date | None:
+        if data_ocenki is not None:
+            segodnya=Date.today()
+            if data_ocenki>segodnya:
+                raise ValueError("Дата оценки не может быть в будущем")
+        return data_ocenki
+
+
+class ForwardRequest(PortfolioRequest):
+    """Только обученные модели. Исторический метод доступен в /risk/optimize."""
+
+    model_config = ConfigDict(extra="forbid")
+    model: Literal["ridge", "knn"] = Field(
+        default="ridge", description="Ridge на четырёх или KNN на восьми признаках"
+    )
+
 
 class AllocationItem(BaseModel):
 
     ticker: str
     weight: float
     amount: float
+    predicted_volatility: float | None = Field(
+        default=None,
+        description="Прогноз годовой волатильности акции в долях единицы. В старых записях и у classic отсутствует.",
+    )
 
 
 class FrontierPoint(BaseModel):
@@ -71,6 +96,7 @@ class CorrelationMatrix(BaseModel):
 
 
 class PortfolioResponse(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
 
     date: Date
     capital: float
@@ -92,14 +118,11 @@ class PortfolioResponse(BaseModel):
     frontier: list[FrontierPoint]
 
 
-class RiskInfoResponse(BaseModel):
+class ForwardResponse(PortfolioResponse):
+    history_id: int = Field(description="Идентификатор сохранённого расчёта")
+    forecast_horizon: Literal[20] = Field(default=20, description="Горизонт в торговых наблюдениях")
+    volatility: float = Field(description="Годовая волатильность портфеля в долях единицы")
 
-    name: str
-    description: str
-    models: list[str]
-    strategies: list[str]
-    forecast_horizon: int
-    risk_metrics: list[str]
 
 class RiskInfoResponse(BaseModel):
 
@@ -114,3 +137,54 @@ class RiskInfoResponse(BaseModel):
     forecast_horizon: int = Field(description='Горизонт прогнозирования в торговых наблюдениях')
 
     risk_metrics: list[str] = Field(description='Рассчитываемые портфельные метрики')
+
+    default_model: str=Field(description = 'Модель по умолчанию')
+    prediction_target: str = Field(description="Что предсказывают модели")
+    features: dict[str, list[str]] = Field( description='Признаки моделей ridge и knn')
+
+
+class HealthResponse(BaseModel):
+    status: Literal['ok']
+
+
+class StatsResponse(BaseModel):
+    calls: int
+    errors: int
+    p50_ms: float | None
+    p95_ms: float|None
+    p99_ms: float | None
+
+
+class PortfolioHistoryItem(BaseModel):
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    created_at: datetime
+    date: Date
+
+    tickers: list[str]
+    capital: float
+
+    model: str
+    strategy: str
+    risk_free_rate: float
+    target_return: float | None
+
+    expected_return: float
+    volatility: float
+    sharpe: float
+
+    var: float
+    cvar: float
+
+    allocation: list[AllocationItem]
+
+
+class PortfolioHistoryResponse(BaseModel):
+
+    total: int
+    limit: int
+    offset: int
+
+    items: list[PortfolioHistoryItem]

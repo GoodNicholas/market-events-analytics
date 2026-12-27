@@ -1,36 +1,55 @@
-import numpy as np
+from typing import TypedDict
+
 import pandas as pd
 
-from .data import load_shares, load_second_models
-
-from .volatility import predict_volatility
-
 from .covariance import (
-    get_returns_matrix,
+    calculate_expected_returns,
     classic_covariance,
     forecast_covariance,
-    calculate_expected_returns
+    get_returns_matrix,
 )
-
+from .data import load_first_models, load_second_models, load_shares
 from .metrics import (
+    calculate_cvar,
+    calculate_var,
     portfolio_return,
     portfolio_volatility,
     sharpe_ratio,
-    calculate_var,
-    calculate_cvar
 )
-
 from .optimization import (
-    optimize_min_variance,
+    efficient_frontier,
     optimize_max_sharpe,
+    optimize_min_variance,
     optimize_target_return,
-    efficient_frontier
 )
+from .volatility import predict_volatility
 
-def get_latest_date(tickers: list[str]) -> pd.Timestamp:
+
+class PortfolioResult(TypedDict):
+    date: str
+    capital: float
+    model: str
+    strategy: str
+    forecast: pd.Series | None
+    allocation: pd.DataFrame
+    expected_return: float
+    volatility: float
+    sharpe: float
+    var: float
+    cvar: float
+    correlation: pd.DataFrame
+    frontier: pd.DataFrame
+
+
+def get_latest_date(tickers: list[str], model: str = "ridge") -> pd.Timestamp:
 
     shares = load_shares()
-    features = load_second_models()['features']
+    if model == "ridge":
+        features = load_first_models()["features"]
+    elif model == "knn":
+        features = load_second_models()["features"]
+    else:
+        features = ["RETURNS"]
 
     available = shares.loc[shares['SECID'].isin(tickers)].dropna(subset=features)
 
@@ -41,7 +60,7 @@ def get_latest_date(tickers: list[str]) -> pd.Timestamp:
     if pd.isna(latest_date):
         raise ValueError('Нет доступных данных по выбранным акциям')
 
-    return latest_date
+    return pd.Timestamp(latest_date)
 
 
 def allocate_capital(weights: pd.Series, capital: float) -> pd.DataFrame:
@@ -60,16 +79,12 @@ def analyze_portfolio(
     date: str | None = None,
     risk_free_rate: float = 0.14, # Ключевая ставка ЦБ РФ используется как приближение безрисковой ставки
     target_return: float | None = None
-):
+) -> PortfolioResult:
 
-    # Определение даты
-    if date is None:
-        date = get_latest_date(tickers)
-
-    date = pd.to_datetime(date)
+    as_of = get_latest_date(tickers, model) if date is None else pd.to_datetime(date)
 
     # Подготовка исторических данных
-    returns_matrix = get_returns_matrix(tickers, date)
+    returns_matrix = get_returns_matrix(tickers, as_of)
 
     expected_returns = calculate_expected_returns(
         returns_matrix
@@ -78,16 +93,17 @@ def analyze_portfolio(
     corr_matrix = returns_matrix.corr()
 
     # Выбор метода оценки риска
+    forecast: pd.Series | None = None
     if model == 'classic':
         cov = classic_covariance(returns_matrix)
 
     elif model == 'ridge':
-        volatility = predict_volatility(tickers, date, 'first', 'Ridge')
-        cov = forecast_covariance(volatility, corr_matrix)
+        forecast = predict_volatility(tickers, as_of, 'first', 'Ridge')
+        cov = forecast_covariance(forecast, corr_matrix)
 
     elif model == 'knn':
-        volatility = predict_volatility(tickers, date, 'second', 'KNN')
-        cov = forecast_covariance(volatility, corr_matrix)
+        forecast = predict_volatility(tickers, as_of, 'second', 'KNN')
+        cov = forecast_covariance(forecast, corr_matrix)
 
     else:
         raise ValueError('Неизвестная модель')
@@ -115,10 +131,11 @@ def analyze_portfolio(
 
     # Формирование результата
     return {
-        'date': date.strftime('%Y-%m-%d'),
+        'date': as_of.strftime('%Y-%m-%d'),
         'capital': capital,
         'model': model,
         'strategy': strategy,
+        'forecast': forecast,
         'allocation': allocation,
         'expected_return': portfolio_return(weights, expected_returns),
         'volatility': portfolio_volatility(weights, cov),

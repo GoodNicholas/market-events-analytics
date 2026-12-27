@@ -1,6 +1,8 @@
 import numpy as np
 import pandas as pd
+
 from .data import load_shares
+
 
 def get_returns_matrix(tickers: list[str], date: str | pd.Timestamp) -> pd.DataFrame:
 

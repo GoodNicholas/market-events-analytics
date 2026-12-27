@@ -1,0 +1,63 @@
+name: market-events-portfolio-risk
+
+x-database: &database
+  POSTGRES_USER: ${POSTGRES_USER:-portfolio}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run sh scripts/start.sh}
+  POSTGRES_DB: ${POSTGRES_DB:-portfolio}
+
+x-client: &client
+  <<: *database
+  POSTGRES_HOST: db
+  POSTGRES_PORT: "5432"
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment: *database
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  api:
+    build:
+      context: .
+      target: runtime
+    environment:
+      <<: *client
+      JWT_SECRET: ${JWT_SECRET:-}
+      AUTH_USER_HASH: ${AUTH_USER_HASH:-}
+      AUTH_ADMIN_HASH: ${AUTH_ADMIN_HASH:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    init: true
+    read_only: true
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    ports:
+      - "127.0.0.1:${PORTFOLIO_PORT:-18092}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=4).close()"]
+      interval: 4s
+      timeout: 5s
+      retries: 25
+
+  checks:
+    profiles: [checks]
+    build:
+      context: .
+      target: checks
+    environment:
+      <<: *client
+      TEST_POSTGRES: "1"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
