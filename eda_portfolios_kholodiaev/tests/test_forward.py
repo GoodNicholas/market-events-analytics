@@ -16,10 +16,10 @@ EXAMPLE = json.loads((Path(__file__).parents[1] / "example.json").read_text())
         ("knn", [0.1974470981, 0.2944892403, 0.2592953379, 0.3476732620]),
     ],
 )
-def test_forecast_and_history(client: TestClient, model: str, expected: list[float]) -> None:
+def test_forecast_and_history(user_client: TestClient, model: str, expected: list[float]) -> None:
     history = f"/risk/history?model={model}&limit=1"
-    before = client.get(history).json()["total"]
-    response = client.post("/forward", json=EXAMPLE | {"model": model})
+    before = user_client.get(history).json()["total"]
+    response = user_client.post("/forward", json=EXAMPLE | {"model": model})
     assert response.status_code == 200
     data = response.json()
     assert data["date"] == EXAMPLE["date"]
@@ -29,22 +29,40 @@ def test_forecast_and_history(client: TestClient, model: str, expected: list[flo
     actual = [row["predicted_volatility"] for row in data["allocation"]]
     assert actual == pytest.approx(expected, abs=1e-7)
     assert sum(row["weight"] for row in data["allocation"]) == pytest.approx(1)
-    page = client.get(history).json()
+    page = user_client.get(history).json()
     assert page["total"] == before + 1
     assert page["items"][0]["id"] == data["history_id"]
     assert page["items"][0]["allocation"] == data["allocation"]
 
 
-def test_rejected_input_does_not_create_history(client: TestClient) -> None:
-    before = client.get("/risk/history").json()["total"]
-    assert client.post("/forward", json=EXAMPLE | {"model": "classic"}).status_code == 422
-    assert client.post("/forward", json=EXAMPLE | {"date": "2000-01-01"}).status_code == 400
-    assert client.post("/forward", json=EXAMPLE | {"typo": 1}).status_code == 422
-    assert client.get("/risk/history").json()["total"] == before
+def test_forward_and_clear_history(user_client: TestClient, admin_headers: dict[str, str]) -> None:
+    response = user_client.post("/forward", json=EXAMPLE)
+    assert response.status_code == 200
+    result = response.json()
+    assert result["model"] == "ridge"
+    assert result["volatility"] > 0
+
+    assert user_client.delete("/history").status_code == 403
+    history = user_client.get("/history").json()
+    assert history["items"][0]["id"] == result["history_id"]
+    assert history["items"][0]["allocation"] == result["allocation"]
+
+    deleted = user_client.delete("/history", headers=admin_headers)
+    assert deleted.status_code == 204
+    assert not deleted.content
+    assert user_client.get("/history").json()["total"] == 0
 
 
-def test_classic_stays_available(client: TestClient) -> None:
-    response = client.post("/risk/optimize", json=EXAMPLE | {"model": "classic"})
+def test_rejected_input_does_not_create_history(user_client: TestClient) -> None:
+    before = user_client.get("/risk/history").json()["total"]
+    assert user_client.post("/forward", json=EXAMPLE | {"model": "classic"}).status_code == 422
+    assert user_client.post("/forward", json=EXAMPLE | {"date": "2000-01-01"}).status_code == 400
+    assert user_client.post("/forward", json=EXAMPLE | {"typo": 1}).status_code == 422
+    assert user_client.get("/risk/history").json()["total"] == before
+
+
+def test_classic_stays_available(user_client: TestClient) -> None:
+    response = user_client.post("/risk/optimize", json=EXAMPLE | {"model": "classic"})
     assert response.status_code == 200
     assert "predicted_volatility" not in response.json()["allocation"][0]
 
@@ -56,9 +74,9 @@ def test_reject_modified_model_before_loading(tmp_path: Path) -> None:
         _load_models(artifact, "0" * 64)
 
 
-def test_latest_common_date_and_order(client: TestClient) -> None:
+def test_latest_common_date_and_order(user_client: TestClient) -> None:
     tickers = list(reversed(EXAMPLE["tickers"]))
-    result = client.post("/forward", json={"tickers": tickers, "capital": 100000})
+    result = user_client.post("/forward", json={"tickers": tickers, "capital": 100000})
     assert result.status_code == 200
     data = result.json()
     assert data["date"] == "2026-11-05"

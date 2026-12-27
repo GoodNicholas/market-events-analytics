@@ -1,6 +1,6 @@
 from collections.abc import Sequence
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..schemas import PortfolioRequest, PortfolioResponse
@@ -76,3 +76,8 @@ async def get_portfolio_history(
     records = result.scalars().all()
 
     return records, total
+
+
+async def clear_portfolio_history(session: AsyncSession) -> None:
+    await session.execute(delete(PortfolioHistory))
+    await session.commit()
