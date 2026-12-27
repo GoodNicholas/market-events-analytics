@@ -78,6 +78,11 @@ async def get_portfolio_history(
     return records, total
 
 
+async def get_portfolio_by_id(session: AsyncSession, history_id: int) -> PortfolioHistory | None:
+    nashli = await session.get(PortfolioHistory,history_id)
+    return nashli
+
+
 async def clear_portfolio_history(session: AsyncSession) -> None:
     await session.execute(delete(PortfolioHistory))
     await session.commit()

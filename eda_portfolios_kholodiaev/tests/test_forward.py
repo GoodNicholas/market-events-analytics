@@ -63,7 +63,7 @@ def test_rejected_input_does_not_create_history(user_client: TestClient) -> None
 
 def test_classic_stays_available(user_client: TestClient) -> None:
     response = user_client.post("/risk/optimize", json=EXAMPLE | {"model": "classic"})
-    assert response.status_code == 200
+    assert response.status_code == 201
     assert "predicted_volatility" not in response.json()["allocation"][0]
 
 

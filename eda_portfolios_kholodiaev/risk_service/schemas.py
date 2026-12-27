@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 class PortfolioRequest(BaseModel):
     model_config = ConfigDict(
         allow_inf_nan=False,
+        extra='forbid',
         json_schema_extra={
             'examples': [{
                 'tickers': ['SBER', 'GAZP', 'LKOH', 'ROSN'],
@@ -34,7 +35,7 @@ class PortfolioRequest(BaseModel):
 
     date: Date | None = Field(default=None, description='Дата оценки. По умолчанию последняя общая доступная дата')
 
-    risk_free_rate: float = Field(default=0.14, description='Годовая безрисковая ставка в долях единицы')
+    risk_free_rate: float = Field(default=0.14, ge = 0,le=1, description='Годовая безрисковая ставка в долях единицы')
 
     target_return: float | None = Field(default=None, description='Целевая годовая доходность в долях единицы')
 
@@ -51,6 +52,15 @@ class PortfolioRequest(BaseModel):
             raise ValueError('Тикеры не должны повторяться')
 
         return tickers
+
+    @field_validator("date")
+    @classmethod
+    def proverka_chto_data_ne_iz_budushchego(cls, data_ocenki: Date | None) -> Date | None:
+        if data_ocenki is not None:
+            segodnya=Date.today()
+            if data_ocenki>segodnya:
+                raise ValueError("Дата оценки не может быть в будущем")
+        return data_ocenki
 
 
 class ForwardRequest(PortfolioRequest):
@@ -127,6 +137,22 @@ class RiskInfoResponse(BaseModel):
     forecast_horizon: int = Field(description='Горизонт прогнозирования в торговых наблюдениях')
 
     risk_metrics: list[str] = Field(description='Рассчитываемые портфельные метрики')
+
+    default_model: str=Field(description = 'Модель по умолчанию')
+    prediction_target: str = Field(description="Что предсказывают модели")
+    features: dict[str, list[str]] = Field( description='Признаки моделей ridge и knn')
+
+
+class HealthResponse(BaseModel):
+    status: Literal['ok']
+
+
+class StatsResponse(BaseModel):
+    calls: int
+    errors: int
+    p50_ms: float | None
+    p95_ms: float|None
+    p99_ms: float | None
 
 
 class PortfolioHistoryItem(BaseModel):

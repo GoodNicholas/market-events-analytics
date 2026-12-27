@@ -1,21 +1,30 @@
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .auth import ADMIN_RESPONSES, AUTH_RESPONSES, require_admin, require_user
+from .data import load_first_models, load_second_models, load_shares
 from .db.database import get_session
-from .db.repository import clear_portfolio_history, get_portfolio_history, save_portfolio
+from .db.repository import (
+    clear_portfolio_history,
+    get_portfolio_by_id,
+    get_portfolio_history,
+    save_portfolio,
+)
 from .inference import calculate_portfolio
+from .monitoring import poschitat_statistiku
 from .schemas import (
     ForwardRequest,
     ForwardResponse,
+    HealthResponse,
     PortfolioHistoryItem,
     PortfolioHistoryResponse,
     PortfolioRequest,
     PortfolioResponse,
     RiskInfoResponse,
+    StatsResponse,
 )
 
 router = APIRouter(tags=["Portfolio Risk"])
@@ -56,6 +65,7 @@ async def forward(request: ForwardRequest, session: DB) -> ForwardResponse:
     tags=["Portfolio Risk"],
     summary="Оптимизация инвестиционного портфеля",
     response_model_exclude_none=True,
+    status_code = 201,
     responses={400: {"description": "Недостаточно данных или неверные параметры оптимизации"}},
 )
 async def optimize_portfolio(request: PortfolioRequest, session: DB) -> PortfolioResponse:
@@ -107,8 +117,46 @@ def risk_info() -> RiskInfoResponse:
             'Sharpe Ratio',
             'VaR',
             'CVaR'
-        ]
+        ],
+
+        default_model="ridge",
+        prediction_target='Годовая волатильность акции на 20 торговых наблюдений',
+        features={
+            'ridge': load_first_models()['features'],
+            "knn": load_second_models()["features"]
+        }
     )
+
+
+@router.get('/health', summary="Проверка, что сервис жив")
+def health() -> HealthResponse:
+    load_shares()
+    load_first_models()
+    load_second_models()
+    return HealthResponse(status = 'ok')
+
+
+# async чтобы deque не менялся из другого потока пока считаем
+@router.get("/stats", summary='Статистика вызовов')
+async def stats() -> StatsResponse:
+    dannye_statistiki = poschitat_statistiku()
+    return StatsResponse.model_validate(dannye_statistiki)
+
+
+@private.get(
+    "/history/{history_id}",
+    summary="Один расчёт из истории",
+    responses={404: {"description": 'Записи с таким id нет'}},
+)
+async def history_po_id(
+    session: DB,
+    history_id: int = Path(ge=1,le = 2147483647),
+) -> PortfolioHistoryItem:
+    zapis = await get_portfolio_by_id(session, history_id)
+    if zapis is None:
+        raise HTTPException(status_code=404, detail='Запись не найдена')
+    result = PortfolioHistoryItem.model_validate(zapis)
+    return result
 
 
 @private.get("/risk/history", tags=["Portfolio Risk"], summary="История оптимизации портфелей")
@@ -151,6 +199,7 @@ async def history(
     offset: int = Query(
         default=0,
         ge=0,
+        le = 2147483647,
         description='Количество пропускаемых записей'
     ),
 

@@ -42,7 +42,7 @@ services:
     ports:
       - "127.0.0.1:${PORTFOLIO_PORT:-18092}:8000"
     healthcheck:
-      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/risk/info', timeout=4).close()"]
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=4).close()"]
       interval: 4s
       timeout: 5s
       retries: 25

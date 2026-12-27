@@ -1,11 +1,14 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 
 from risk_service.auth import router as auth_router
 from risk_service.data import load_first_models, load_second_models, load_shares
 from risk_service.db.database import engine
+from risk_service.monitoring import schitat_zaprosy
 from risk_service.router import private, router
 
 
@@ -31,6 +34,18 @@ app = FastAPI(
     ),
     lifespan=lifespan,
 )
+app.middleware('http')(schitat_zaprosy)
+
+
+# в стандартном ответе есть input, а NaN и Infinity в json не лезут и вылетает 500
+@app.exception_handler(RequestValidationError)
+async def oshibka_validacii(request: Request, exc: RequestValidationError) -> JSONResponse:
+    spisok_oshibok=[]
+    for err in exc.errors():
+        spisok_oshibok.append({"type": err['type'], 'loc': err["loc"],"msg": err['msg']})
+    return JSONResponse(status_code=422, content = {"detail": spisok_oshibok})
+
+
 app.include_router(auth_router)
 app.include_router(private)
 app.include_router(router)

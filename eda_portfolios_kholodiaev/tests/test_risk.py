@@ -20,7 +20,7 @@ def test_optimize_portfolio(user_client: TestClient) -> None:
             "date": "2026-10-01",
         },
     )
-    assert response.status_code == 200
+    assert response.status_code == 201
 
     data = response.json()
     assert len(data["allocation"]) == 4
