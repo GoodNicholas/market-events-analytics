@@ -1,10 +1,10 @@
 import os
 from pathlib import Path
+
 from dotenv import load_dotenv
 from sqlalchemy import URL
-from sqlalchemy.ext.asyncio import (create_async_engine, async_sessionmaker)
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
-
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 

@@ -1,8 +1,8 @@
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .models import PortfolioHistory
 from ..schemas import PortfolioRequest, PortfolioResponse
+from .models import PortfolioHistory
 
 
 async def save_portfolio(

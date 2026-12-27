@@ -1,26 +1,21 @@
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .db.database import get_session
-from .db.repository import (
-    save_portfolio,
-    get_portfolio_history
-)
-
+from .db.repository import get_portfolio_history, save_portfolio
 from .portfolio import analyze_portfolio
-
 from .schemas import (
+    AllocationItem,
+    CorrelationMatrix,
+    FrontierPoint,
+    PortfolioHistoryItem,
+    PortfolioHistoryResponse,
     PortfolioRequest,
     PortfolioResponse,
-    AllocationItem,
-    FrontierPoint,
-    CorrelationMatrix,
     RiskInfoResponse,
-    PortfolioHistoryItem,
-    PortfolioHistoryResponse
 )
 
 router = APIRouter(prefix='/risk', tags=['Portfolio Risk'])
@@ -45,7 +40,7 @@ router = APIRouter(prefix='/risk', tags=['Portfolio Risk'])
 )
 async def optimize_portfolio(
     request: PortfolioRequest,
-    session: AsyncSession = Depends(get_session)
+    session: AsyncSession = Depends(get_session)  # noqa: B008
 ):
 
     try:
@@ -196,7 +191,7 @@ async def history(
         description='Количество пропускаемых записей'
     ),
 
-    session: AsyncSession = Depends(get_session)
+    session: AsyncSession = Depends(get_session)  # noqa: B008
 ):
 
     records, total = await get_portfolio_history(

@@ -1,7 +1,8 @@
-from datetime import date as Date, datetime
+from datetime import date as Date
+from datetime import datetime
 from typing import Literal
-from pydantic import BaseModel, Field, field_validator, ConfigDict
 
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class PortfolioRequest(BaseModel):

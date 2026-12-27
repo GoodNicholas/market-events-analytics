@@ -1,31 +1,27 @@
-import numpy as np
 import pandas as pd
 
-from .data import load_shares, load_second_models
-
-from .volatility import predict_volatility
-
 from .covariance import (
-    get_returns_matrix,
+    calculate_expected_returns,
     classic_covariance,
     forecast_covariance,
-    calculate_expected_returns
+    get_returns_matrix,
 )
-
+from .data import load_second_models, load_shares
 from .metrics import (
+    calculate_cvar,
+    calculate_var,
     portfolio_return,
     portfolio_volatility,
     sharpe_ratio,
-    calculate_var,
-    calculate_cvar
 )
-
 from .optimization import (
-    optimize_min_variance,
+    efficient_frontier,
     optimize_max_sharpe,
+    optimize_min_variance,
     optimize_target_return,
-    efficient_frontier
 )
+from .volatility import predict_volatility
+
 
 def get_latest_date(tickers: list[str]) -> pd.Timestamp:
 
@@ -64,16 +60,14 @@ def analyze_portfolio(
 
     # Определение даты
     if date is None:
-        date = get_latest_date(tickers)
-
-    date = pd.to_datetime(date)
+        calculation_date = get_latest_date(tickers)
+    else:
+        calculation_date = pd.Timestamp(date)
 
     # Подготовка исторических данных
-    returns_matrix = get_returns_matrix(tickers, date)
+    returns_matrix = get_returns_matrix(tickers, calculation_date)
 
-    expected_returns = calculate_expected_returns(
-        returns_matrix
-    )
+    expected_returns = calculate_expected_returns(returns_matrix)
 
     corr_matrix = returns_matrix.corr()
 
@@ -82,11 +76,11 @@ def analyze_portfolio(
         cov = classic_covariance(returns_matrix)
 
     elif model == 'ridge':
-        volatility = predict_volatility(tickers, date, 'first', 'Ridge')
+        volatility = predict_volatility(tickers, calculation_date, 'first', 'Ridge')
         cov = forecast_covariance(volatility, corr_matrix)
 
     elif model == 'knn':
-        volatility = predict_volatility(tickers, date, 'second', 'KNN')
+        volatility = predict_volatility(tickers, calculation_date, 'second', 'KNN')
         cov = forecast_covariance(volatility, corr_matrix)
 
     else:
@@ -115,7 +109,7 @@ def analyze_portfolio(
 
     # Формирование результата
     return {
-        'date': date.strftime('%Y-%m-%d'),
+        'date': calculation_date.strftime('%Y-%m-%d'),
         'capital': capital,
         'model': model,
         'strategy': strategy,

@@ -1,10 +1,8 @@
 import pytest
 from fastapi.testclient import TestClient
-from main import app
 
-client = TestClient(app)
 
-def test_optimize_portfolio():
+def test_optimize_portfolio(client: TestClient) -> None:
 
     response = client.post(
         '/risk/optimize',
@@ -14,10 +12,13 @@ def test_optimize_portfolio():
             'model': 'ridge',
             'strategy': 'min_variance',
             'date': '2026-10-01'
-        })
+        }
+    )
+
     assert response.status_code == 200
 
     data = response.json()
+
     assert len(data['allocation']) == 4
 
     weights = [item['weight'] for item in data['allocation']]
@@ -29,7 +30,7 @@ def test_optimize_portfolio():
     assert data['cvar'] >= data['var']
 
 
-def test_invalid_capital():
+def test_invalid_capital(client: TestClient) -> None:
 
     response = client.post(
         '/risk/optimize',
@@ -42,7 +43,7 @@ def test_invalid_capital():
     assert response.status_code == 422
 
 
-def test_invalid_model():
+def test_invalid_model(client: TestClient) -> None:
 
     response = client.post(
         '/risk/optimize',
@@ -56,7 +57,7 @@ def test_invalid_model():
     assert response.status_code == 422
 
 
-def test_duplicate_tickers():
+def test_duplicate_tickers(client: TestClient) -> None:
 
     response = client.post(
         '/risk/optimize',
