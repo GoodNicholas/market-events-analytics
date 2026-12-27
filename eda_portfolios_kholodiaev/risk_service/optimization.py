@@ -2,11 +2,8 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
 
-from .metrics import (
-    portfolio_return,
-    portfolio_volatility,
-    sharpe_ratio
-)
+from .metrics import portfolio_return, portfolio_volatility, sharpe_ratio
+
 
 def optimize_min_variance(cov: pd.DataFrame) -> pd.Series:
 
@@ -15,21 +12,20 @@ def optimize_min_variance(cov: pd.DataFrame) -> pd.Series:
     initial_weights = np.ones(n) / n
     bounds = [(0, 1)] * n
 
-    constraints = {
-        'type': 'eq',
-        'fun': lambda w: np.sum(w) - 1
-    }
-
-    result = minimize(
-        fun=lambda w: w @ cov @ w,
+    result = minimize( # type: ignore[call-overload]
+        fun=lambda w: float(w @ cov @ w),
         x0=initial_weights,
         method='SLSQP',
         bounds=bounds,
-        constraints=constraints,
+        constraints={
+            'type': 'eq',
+            'fun': lambda w: np.sum(w) - 1
+        },
         options={
             'ftol': 1e-12,
             'maxiter': 500
-        })
+        }
+    )
 
     if not result.success:
         raise ValueError(result.message)
@@ -48,23 +44,22 @@ def optimize_max_sharpe(
     initial_weights = np.ones(n) / n
     bounds = [(0, 1)] * n
 
-    constraints = {
-        'type': 'eq',
-        'fun': lambda w: np.sum(w) - 1
-    }
-
-    result = minimize(
+    result = minimize( # type: ignore[call-overload]
         fun=lambda w: -sharpe_ratio(
             w, expected_returns, cov, risk_free_rate
         ),
         x0=initial_weights,
         method='SLSQP',
         bounds=bounds,
-        constraints=constraints,
+        constraints={
+            'type': 'eq',
+            'fun': lambda w: np.sum(w) - 1
+        },
         options={
             'ftol': 1e-12,
             'maxiter': 500
-        })
+        }
+    )
 
     if not result.success:
         raise ValueError(result.message)
@@ -83,28 +78,29 @@ def optimize_target_return(
     initial_weights = np.ones(n) / n
     bounds = [(0, 1)] * n
 
-    constraints = [
-        {
-            'type': 'eq',
-            'fun': lambda w: np.sum(w) - 1
-        },
-        {
-            'type': 'eq',
-            'fun': lambda w: (
-                portfolio_return(w, expected_returns)
-                - target_return
-            )}]
-
-    result = minimize(
-        fun=lambda w: w @ cov @ w,
+    result = minimize( # type: ignore[call-overload]
+        fun=lambda w: float(w @ cov @ w),
         x0=initial_weights,
         method='SLSQP',
         bounds=bounds,
-        constraints=constraints,
+        constraints=[
+            {
+                'type': 'eq',
+                'fun': lambda w: np.sum(w) - 1
+            },
+            {
+                'type': 'eq',
+                'fun': lambda w: (
+                    portfolio_return(w, expected_returns)
+                    - target_return
+                )
+            }
+        ],
         options={
             'ftol': 1e-12,
             'maxiter': 500
-        })
+        }
+    )
 
     if not result.success:
         raise ValueError(result.message)

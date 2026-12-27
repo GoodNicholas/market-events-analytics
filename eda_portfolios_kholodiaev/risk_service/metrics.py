@@ -2,6 +2,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import norm
 
+
 def portfolio_return(weights: np.ndarray | pd.Series, expected_returns: pd.Series) -> float:
 
     return float(weights @ expected_returns)

@@ -1,8 +1,8 @@
-from pathlib import Path
 from functools import lru_cache
-import pandas as pd
-import joblib
+from pathlib import Path
 
+import joblib  # type: ignore[import-untyped]
+import pandas as pd
 
 BASE_DIR = Path(__file__).resolve().parents[1]
 

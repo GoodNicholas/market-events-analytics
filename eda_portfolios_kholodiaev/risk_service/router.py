@@ -1,17 +1,25 @@
-from fastapi import APIRouter, HTTPException
+from typing import Literal
 
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.concurrency import run_in_threadpool
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from .db.database import get_session
+from .db.repository import get_portfolio_history, save_portfolio
 from .portfolio import analyze_portfolio
-
 from .schemas import (
+    AllocationItem,
+    CorrelationMatrix,
+    FrontierPoint,
+    PortfolioHistoryItem,
+    PortfolioHistoryResponse,
     PortfolioRequest,
     PortfolioResponse,
-    AllocationItem,
-    FrontierPoint,
-    CorrelationMatrix,
-    RiskInfoResponse
+    RiskInfoResponse,
 )
 
 router = APIRouter(prefix='/risk', tags=['Portfolio Risk'])
+
 
 @router.post(
     '/optimize',
@@ -30,11 +38,15 @@ router = APIRouter(prefix='/risk', tags=['Portfolio Risk'])
         }
     }
 )
-def optimize_portfolio(request: PortfolioRequest):
+async def optimize_portfolio(
+    request: PortfolioRequest,
+    session: AsyncSession = Depends(get_session)  # noqa: B008
+):
 
     try:
 
-        result = analyze_portfolio(
+        result = await run_in_threadpool(
+            analyze_portfolio,
             tickers=request.tickers,
             capital=request.capital,
             model=request.model,
@@ -51,7 +63,7 @@ def optimize_portfolio(request: PortfolioRequest):
             detail=str(error)
         )
 
-    return PortfolioResponse(
+    response = PortfolioResponse(
         date=result['date'],
         capital=result['capital'],
         model=result['model'],
@@ -69,16 +81,28 @@ def optimize_portfolio(request: PortfolioRequest):
             AllocationItem(
                 ticker=ticker,
                 weight=row['Weight'],
-                amount=row['Amount']) for ticker, row in result['allocation'].iterrows()],
+                amount=row['Amount']
+            )
+            for ticker, row in result['allocation'].iterrows()
+        ],
 
         correlation=CorrelationMatrix(
             tickers=result['correlation'].columns.tolist(),
-            values=result['correlation'].to_numpy().tolist()),
+            values=result['correlation'].to_numpy().tolist()
+        ),
 
         frontier=[
             FrontierPoint(
                 expected_return=row['return'],
-                volatility=row['volatility'] )for _, row in result['frontier'].iterrows()])
+                volatility=row['volatility']
+            )
+            for i, row in result['frontier'].iterrows()
+        ]
+    )
+
+    await save_portfolio(session, request, response)
+
+    return response
 
 
 @router.get(
@@ -89,7 +113,9 @@ def optimize_portfolio(request: PortfolioRequest):
         'Предоставляет информацию о назначении сервиса, '
         'используемых ML-моделях, стратегиях оптимизации портфеля, '
         'горизонте прогнозирования и рассчитываемых метриках риска.'
-    ), response_description='Информация о функциональности модуля оценки риска')
+    ),
+    response_description='Информация о функциональности модуля оценки риска'
+)
 def risk_info():
 
     return RiskInfoResponse(
@@ -98,17 +124,20 @@ def risk_info():
         description=(
             'Оценка инвестиционных рисков и оптимизация '
             'портфелей методом Марковица с использованием '
-            'исторических данных и ML.'),
+            'исторических данных и ML.'
+        ),
 
         models=[
             'Classic – историческая ковариационная матрица',
             'Ridge – ML-прогноз на четырёх признаках',
-            'KNN – ML-прогноз на восьми признаках'],
+            'KNN – ML-прогноз на восьми признаках'
+        ],
 
         strategies=[
             'Minimum Variance – минимизация риска',
             'Maximum Sharpe – максимизация коэффициента Шарпа',
-            'Target Return – оптимизация при заданной доходности'],
+            'Target Return – оптимизация при заданной доходности'
+        ],
 
         forecast_horizon=20,
 
@@ -117,4 +146,69 @@ def risk_info():
             'Volatility',
             'Sharpe Ratio',
             'VaR',
-            'CVaR'])
+            'CVaR'
+        ]
+    )
+
+
+@router.get(
+    '/history',
+    response_model=PortfolioHistoryResponse,
+    summary='История оптимизации портфелей',
+    description=(
+        'Возвращает историю выполненных расчётов '
+        'с возможностью фильтрации по методу оценки риска '
+        'и стратегии оптимизации, а также с поддержкой пагинации.'
+    ),
+    response_description='История расчётов портфельного риска'
+)
+async def history(
+
+    model: Literal['classic', 'ridge', 'knn'] | None = Query(
+        default=None,
+        description='Метод оценки портфельного риска'
+    ),
+
+    strategy: Literal[
+        'min_variance',
+        'max_sharpe',
+        'target_return'
+    ] | None = Query(
+        default=None,
+        description='Стратегия оптимизации портфеля'
+    ),
+
+    limit: int = Query(
+        default=10,
+        ge=1,
+        le=100,
+        description='Максимальное количество записей'
+    ),
+
+    offset: int = Query(
+        default=0,
+        ge=0,
+        description='Количество пропускаемых записей'
+    ),
+
+    session: AsyncSession = Depends(get_session)  # noqa: B008
+):
+
+    records, total = await get_portfolio_history(
+        session=session,
+        model=model,
+        strategy=strategy,
+        limit=limit,
+        offset=offset
+    )
+
+    return PortfolioHistoryResponse(
+        total=total,
+        limit=limit,
+        offset=offset,
+
+        items=[
+            PortfolioHistoryItem.model_validate(record)
+            for record in records
+        ]
+    )

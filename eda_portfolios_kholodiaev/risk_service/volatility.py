@@ -1,10 +1,7 @@
 import pandas as pd
 
-from .data import (
-    load_shares,
-    load_first_models,
-    load_second_models
-)
+from .data import load_first_models, load_second_models, load_shares
+
 
 def predict_volatility(
     tickers: list[str],
