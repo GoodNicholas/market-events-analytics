@@ -1,7 +1,7 @@
 """Create portfolio history table
 
 Revision ID: 4734a4244fc6
-Revises: 
+Revises:
 Create Date: 2026-12-24 18:36:51.634196
 
 """
