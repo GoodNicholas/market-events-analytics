@@ -2,11 +2,8 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
 
-from .metrics import (
-    portfolio_return,
-    portfolio_volatility,
-    sharpe_ratio
-)
+from .metrics import portfolio_return, portfolio_volatility, sharpe_ratio
+
 
 def optimize_min_variance(cov: pd.DataFrame) -> pd.Series:
 

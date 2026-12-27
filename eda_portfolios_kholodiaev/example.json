@@ -1,0 +1,7 @@
+{
+  "tickers": ["SBER", "GAZP", "LKOH", "ROSN"],
+  "capital": 1000000,
+  "model": "ridge",
+  "strategy": "min_variance",
+  "date": "2026-10-01"
+}
