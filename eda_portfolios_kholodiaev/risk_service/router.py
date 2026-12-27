@@ -4,8 +4,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .auth import ADMIN_RESPONSES, AUTH_RESPONSES, require_admin, require_user
 from .db.database import get_session
-from .db.repository import get_portfolio_history, save_portfolio
+from .db.repository import clear_portfolio_history, get_portfolio_history, save_portfolio
 from .inference import calculate_portfolio
 from .schemas import (
     ForwardRequest,
@@ -17,8 +18,8 @@ from .schemas import (
     RiskInfoResponse,
 )
 
-router = APIRouter(prefix="/risk", tags=["Portfolio Risk"])
-forward_router = APIRouter(tags=["ML"])
+router = APIRouter(tags=["Portfolio Risk"])
+private = APIRouter(dependencies=[Depends(require_user)], responses=AUTH_RESPONSES)
 DB = Annotated[AsyncSession, Depends(get_session)]
 
 
@@ -34,8 +35,9 @@ async def calculate_and_save(
     return response, history_id
 
 
-@forward_router.post(
+@private.post(
     "/forward",
+    tags=["ML"],
     summary="Прогноз волатильности акций и расчёт риска портфеля",
     responses={400: {"description": "Не хватает данных на дату оценки или задача неразрешима"}},
 )
@@ -49,8 +51,9 @@ async def forward(request: ForwardRequest, session: DB) -> ForwardResponse:
     return ForwardResponse(history_id=history_id, **response.model_dump())
 
 
-@router.post(
-    "/optimize",
+@private.post(
+    "/risk/optimize",
+    tags=["Portfolio Risk"],
     summary="Оптимизация инвестиционного портфеля",
     response_model_exclude_none=True,
     responses={400: {"description": "Недостаточно данных или неверные параметры оптимизации"}},
@@ -61,6 +64,7 @@ async def optimize_portfolio(request: PortfolioRequest, session: DB) -> Portfoli
     return response
 
 
+@router.get("/risk/info", summary="Информация о модуле оценки риска")
 @router.get(
     '/info',
     response_model=RiskInfoResponse,
@@ -107,8 +111,10 @@ def risk_info() -> RiskInfoResponse:
     )
 
 
-@router.get(
+@private.get("/risk/history", tags=["Portfolio Risk"], summary="История оптимизации портфелей")
+@private.get(
     '/history',
+    tags=["Portfolio Risk"],
     response_model=PortfolioHistoryResponse,
     summary='История оптимизации портфелей',
     description=(
@@ -168,3 +174,16 @@ async def history(
             for record in records
         ]
     )
+
+
+@router.delete(
+    "/history",
+    status_code=204,
+    dependencies=[Depends(require_admin)],
+    summary="Удалить всю историю расчётов",
+    description="Доступно только admin. Удаляет все записи для всех пользователей.",
+    response_description="История очищена. Тело ответа пустое.",
+    responses=ADMIN_RESPONSES,
+)
+async def clear_history(session: DB) -> None:
+    await clear_portfolio_history(session)

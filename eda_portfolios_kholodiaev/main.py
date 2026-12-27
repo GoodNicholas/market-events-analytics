@@ -3,9 +3,10 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from risk_service.auth import router as auth_router
 from risk_service.data import load_first_models, load_second_models, load_shares
 from risk_service.db.database import engine
-from risk_service.router import forward_router, router
+from risk_service.router import private, router
 
 
 @asynccontextmanager
@@ -23,8 +24,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(
     title="Portfolio Risk API",
-    description="Прогноз волатильности на 20 торговых наблюдений по историческому снимку MOEX.",
+    description=(
+        "Прогноз волатильности на 20 торговых наблюдений по историческому снимку MOEX. "
+        "Для расчёта и чтения общей истории войдите через **Authorize** как "
+        "**user** или **admin**. Удалять историю может только **admin**."
+    ),
     lifespan=lifespan,
 )
-app.include_router(forward_router)
+app.include_router(auth_router)
+app.include_router(private)
 app.include_router(router)

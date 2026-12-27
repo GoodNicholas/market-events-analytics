@@ -26,7 +26,11 @@ services:
     build:
       context: .
       target: runtime
-    environment: *client
+    environment:
+      <<: *client
+      JWT_SECRET: ${JWT_SECRET:-}
+      AUTH_USER_HASH: ${AUTH_USER_HASH:-}
+      AUTH_ADMIN_HASH: ${AUTH_ADMIN_HASH:-}
     depends_on:
       db:
         condition: service_healthy
@@ -48,7 +52,9 @@ services:
     build:
       context: .
       target: checks
-    environment: *client
+    environment:
+      <<: *client
+      TEST_POSTGRES: "1"
     depends_on:
       api:
         condition: service_healthy
